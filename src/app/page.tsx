@@ -22,30 +22,35 @@ export default async function Home({searchParams}: HomeProps) {
 
   return (
     // `[container-type:size]` makes the frame a size container so a friend can
-    // size themselves in `cqmin` (percent of the shorter side). `fixed inset-0`
-    // pins the frame to the window's actual edges; `h-screen w-screen` sized it
-    // from viewport units instead, which some WebKit views (e.g. Plash) round
-    // a hair short, leaving the page background showing as a thin outline.
-    <main className="@container-size fixed inset-0">
+    // size themselves in `cqmin` (percent of the shorter side). It's pinned to
+    // the window with `fixed inset-0` and clips the oversized photo below.
+    <main className="@container-size fixed inset-0 overflow-hidden">
       {/*
-       * Paint the page's root (canvas) background black on this page only.
-       * When a web view is resized or repainted before the page re-lays out
-       * (Plash does this as a desktop wallpaper), WebKit fills the uncovered
-       * area with the root background — white in the light theme — showing up
-       * as a thin outline around the photo. It's also what shows before the
-       * photo has downloaded. React hoists this into <head>.
+       * Paint the page's root (canvas) background black on this page only, so
+       * the moment before the photo arrives reads as black rather than the
+       * light theme's white. React hoists this into <head>.
        */}
       <style href="photo-page-canvas" precedence="default">
         {'html{background-color:#000}'}
       </style>
-      <Image
-        fill
-        priority
-        quality={100}
-        src={imageUrl}
-        alt={title || 'Bing Image of the Day'}
-        className="object-cover"
-      />
+      {/*
+       * The photo overhangs the frame by a few pixels on every side. Older
+       * WebKit (e.g. the system WebKit Plash uses on older macOS) paints a thin
+       * light border around an image while it's loading, which CSS can't style
+       * (https://bugs.webkit.org/show_bug.cgi?id=243601). Over a full-bleed
+       * photo it showed as a white outline on all four edges; overhanging
+       * pushes that border outside the visible area.
+       */}
+      <div className="absolute -inset-1">
+        <Image
+          fill
+          priority
+          quality={100}
+          src={imageUrl}
+          alt={title || 'Bing Image of the Day'}
+          className="object-cover"
+        />
+      </div>
 
       {/* The friend sits behind the caption (which is z-10). */}
       <FriendOverlay config={friends} roll={friendRoll} />
