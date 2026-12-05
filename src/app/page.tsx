@@ -27,6 +27,17 @@ export default async function Home({searchParams}: HomeProps) {
     // from viewport units instead, which some WebKit views (e.g. Plash) round
     // a hair short, leaving the page background showing as a thin outline.
     <main className="@container-size fixed inset-0">
+      {/*
+       * Paint the page's root (canvas) background black on this page only.
+       * When a web view is resized or repainted before the page re-lays out
+       * (Plash does this as a desktop wallpaper), WebKit fills the uncovered
+       * area with the root background — white in the light theme — showing up
+       * as a thin outline around the photo. It's also what shows before the
+       * photo has downloaded. React hoists this into <head>.
+       */}
+      <style href="photo-page-canvas" precedence="default">
+        {'html{background-color:#000}'}
+      </style>
       <Image
         fill
         priority
