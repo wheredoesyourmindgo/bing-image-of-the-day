@@ -1,12 +1,6 @@
 {
   "components": [
     {
-      "name": "accordion",
-      "spec": "accordion",
-      "source": "shadcn",
-      "paths": ["src/components/ui/accordion.tsx"]
-    },
-    {
       "name": "avatar",
       "spec": "avatar",
       "source": "shadcn",
