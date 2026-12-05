@@ -1,6 +1,12 @@
 {
   "components": [
     {
+      "name": "accordion",
+      "spec": "accordion",
+      "source": "shadcn",
+      "paths": ["src/components/ui/accordion.tsx"]
+    },
+    {
       "name": "avatar",
       "spec": "avatar",
       "source": "shadcn",
@@ -65,17 +71,6 @@
       "spec": "tooltip",
       "source": "shadcn",
       "paths": ["src/components/ui/tooltip.tsx"]
-    },
-    {
-      "name": "base-accordion",
-      "spec": "@animate-ui/components-base-accordion",
-      "source": "animate-ui",
-      "paths": [
-        "src/components/animate-ui/components/base/accordion.tsx",
-        "src/components/animate-ui/primitives/base/accordion.tsx",
-        "src/lib/get-strict-context.tsx",
-        "src/hooks/use-controlled-state.tsx"
-      ]
     },
     {
       "name": "use-copy-to-clipboard",

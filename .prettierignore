@@ -8,7 +8,4 @@ node_modules/
 coverage/
 dist/
 src/components/ui/
-src/components/animate-ui/
-src/hooks/use-controlled-state.tsx
-src/lib/get-strict-context.tsx
 src/hooks/use-copy-to-clipboard.ts
