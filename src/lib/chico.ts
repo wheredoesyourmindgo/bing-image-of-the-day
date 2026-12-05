@@ -314,6 +314,14 @@ export interface ChicoPlacement {
   art: CSSProperties
 }
 
+/**
+ * A length in Chico's sizing unit — `cqmin`, or `vmin` on WebKit too old for
+ * container-query units (see `--chico-unit` in globals.css).
+ */
+function chicoLength(n: number): string {
+  return `calc(${n} * var(--chico-unit, 1cqmin))`
+}
+
 export function chicoPlacement(
   {side, pos}: ChicoRoll,
   size: number,
@@ -326,8 +334,8 @@ export function chicoPlacement(
 
   const box: CSSProperties = {
     position: 'absolute',
-    width: `${width}cqmin`,
-    height: `${height}cqmin`
+    width: chicoLength(width),
+    height: chicoLength(height)
   }
   switch (side) {
     case 'bottom':
@@ -364,8 +372,8 @@ export function chicoPlacement(
     position: 'absolute',
     top: '50%',
     left: '50%',
-    width: `${size}cqmin`,
-    height: `${size * aspect}cqmin`,
+    width: chicoLength(size),
+    height: chicoLength(size * aspect),
     transform: `translate(-50%, -50%) rotate(${rotationForSide(side)}deg)`
   }
 

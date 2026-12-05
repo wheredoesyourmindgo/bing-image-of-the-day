@@ -132,3 +132,19 @@
     @apply font-sans;
   }
 }
+
+/*
+ * Chico's sizing unit. He's sized in `cqmin` (percent of the frame's shorter
+ * side), but container-query units need Safari/WebKit 16+, and Plash renders
+ * with the *system* WebKit — so on older macOS `cqmin` is dropped, his box
+ * collapses to 0x0, and he silently disappears. Fall back to `vmin` there,
+ * which matches `cqmin` on the live page since its frame is the full viewport.
+ */
+:root {
+  --chico-unit: 1vmin;
+}
+@supports (width: 1cqmin) {
+  :root {
+    --chico-unit: 1cqmin;
+  }
+}
