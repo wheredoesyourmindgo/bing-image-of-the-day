@@ -7,6 +7,12 @@
       "paths": ["src/components/ui/accordion.tsx"]
     },
     {
+      "name": "avatar",
+      "spec": "avatar",
+      "source": "shadcn",
+      "paths": ["src/components/ui/avatar.tsx"]
+    },
+    {
       "name": "button",
       "spec": "button",
       "source": "shadcn",
@@ -19,22 +25,37 @@
       "paths": ["src/components/ui/card.tsx"]
     },
     {
+      "name": "checkbox",
+      "spec": "checkbox",
+      "source": "shadcn",
+      "paths": ["src/components/ui/checkbox.tsx"]
+    },
+    {
+      "name": "field",
+      "spec": "field",
+      "source": "shadcn",
+      "paths": [
+        "src/components/ui/field.tsx",
+        "src/components/ui/separator.tsx"
+      ]
+    },
+    {
       "name": "label",
       "spec": "label",
       "source": "shadcn",
       "paths": ["src/components/ui/label.tsx"]
     },
     {
-      "name": "switch",
-      "spec": "switch",
-      "source": "shadcn",
-      "paths": ["src/components/ui/switch.tsx"]
-    },
-    {
       "name": "slider",
       "spec": "slider",
       "source": "shadcn",
       "paths": ["src/components/ui/slider.tsx"]
+    },
+    {
+      "name": "switch",
+      "spec": "switch",
+      "source": "shadcn",
+      "paths": ["src/components/ui/switch.tsx"]
     },
     {
       "name": "toggle-group",
@@ -52,17 +73,6 @@
       "paths": ["src/components/ui/tooltip.tsx"]
     },
     {
-      "name": "buttons-copy",
-      "spec": "@animate-ui/components-buttons-copy",
-      "source": "animate-ui",
-      "paths": [
-        "src/components/animate-ui/components/buttons/copy.tsx",
-        "src/components/animate-ui/primitives/buttons/button.tsx",
-        "src/components/animate-ui/primitives/animate/slot.tsx",
-        "src/hooks/use-controlled-state.tsx"
-      ]
-    },
-    {
       "name": "base-accordion",
       "spec": "@animate-ui/components-base-accordion",
       "source": "animate-ui",
@@ -72,6 +82,12 @@
         "src/lib/get-strict-context.tsx",
         "src/hooks/use-controlled-state.tsx"
       ]
+    },
+    {
+      "name": "use-copy-to-clipboard",
+      "spec": "@reui/use-copy-to-clipboard",
+      "source": "reui",
+      "paths": ["src/hooks/use-copy-to-clipboard.ts"]
     }
   ]
 }

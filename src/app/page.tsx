@@ -1,12 +1,12 @@
 import Image from 'next/image'
 import {Caption} from '@/components/caption'
-import {Chico} from '@/components/chico'
+import {FriendOverlay} from '@/components/friend'
 import {parseCaptionParams, type CaptionParams} from '@/lib/caption'
-import {parseChicoParams, rollChico, type ChicoParams} from '@/lib/chico'
+import {parseFriendParams, rollFriend, type FriendParams} from '@/lib/friends'
 import {getPhotoOfTheDay} from '@/lib/bing'
 
 type HomeProps = {
-  searchParams?: Promise<CaptionParams & ChicoParams>
+  searchParams?: Promise<CaptionParams & FriendParams>
 }
 
 export default async function Home({searchParams}: HomeProps) {
@@ -14,15 +14,15 @@ export default async function Home({searchParams}: HomeProps) {
     await Promise.all([getPhotoOfTheDay(), searchParams])
 
   const config = parseCaptionParams(params)
-  const chico = parseChicoParams(params)
-  // Rolled fresh per request (this page isn't hydrated): picks a photo at
-  // random from the roster, a side at random when multiple are candidates, and
-  // a position when `chicoRandom=true`.
-  const chicoRoll = rollChico(chico)
+  const friends = parseFriendParams(params)
+  // Rolled fresh per request (this page isn't hydrated): picks one of the
+  // enabled friends and one of their photos at random, a side at random when
+  // multiple are candidates, and a position when `friendRandom=true`.
+  const friendRoll = rollFriend(friends)
 
   return (
-    // `[container-type:size]` makes the frame a size container so Chico can size
-    // himself in `cqmin` (percent of the shorter side). `bg-black` keeps the
+    // `[container-type:size]` makes the frame a size container so a friend can
+    // size themselves in `cqmin` (percent of the shorter side). `bg-black` keeps the
     // (light-theme white) page background from flashing around the photo
     // while it decodes, which is most visible on slower machines.
     <main className="@container-size relative h-screen w-screen bg-black">
@@ -35,8 +35,8 @@ export default async function Home({searchParams}: HomeProps) {
         className="object-cover"
       />
 
-      {/* Chico sits behind the caption (which is z-10). */}
-      <Chico config={chico} roll={chicoRoll} />
+      {/* The friend sits behind the caption (which is z-10). */}
+      <FriendOverlay config={friends} roll={friendRoll} />
 
       <Caption
         config={config}

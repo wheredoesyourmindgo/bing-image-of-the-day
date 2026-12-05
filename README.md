@@ -42,6 +42,34 @@ The parsing/validation and placement logic live in one shared module,
 [`src/lib/caption.ts`](src/lib/caption.ts), so the live page and the playground
 always render identically.
 
+### Friends
+
+Optionally, one of the office dogs can peek in from an edge of the photo. Only
+one friend shows at a time: each page load picks one of the enabled friends,
+then one of their photos, at random. Each photo has its own default edge,
+position, and size, which the parameters below override.
+
+| Param          | Values                        | Default     | Description                                                         |
+| -------------- | ----------------------------- | ----------- | ------------------------------------------------------------------- |
+| `friends`      | ids, e.g. `chico`             | none        | Which friends may appear, comma-separated. Unknown ids are dropped. |
+| `friendSides`  | `top` `bottom` `left` `right` | photo's own | Candidate edges, comma-separated; one is picked at random.          |
+| `friendRandom` | `true`                        | off         | Random position along the edge (ignores `friendPos`).               |
+| `friendPos`    | `0`–`100` (%)                 | photo's own | Position along the edge.                                            |
+| `friendSize`   | `5`–`60` (%)                  | photo's own | Size, as a percent of the frame's shorter side.                     |
+
+> The older `chico=true`, `chicoSides`, `chicoRandom`, `chicoPos`, and
+> `chicoSize` parameters still work as aliases.
+
+```
+/?friends=chico                       # Chico, at his photo's default spot
+/?friends=chico&friendSides=left,right&friendRandom=true
+```
+
+The roster lives in [`src/lib/friends.ts`](src/lib/friends.ts). To add a friend,
+upload their photos (transparent PNGs) with
+`node scripts/upload-friend.mjs <folder>`, which prints `variants` entries to
+paste into a new `FRIENDS` entry.
+
 ### Playground
 
 Visit [`/playground`](http://localhost:3000/playground) for an interactive
@@ -82,15 +110,15 @@ npm run dev         # http://localhost:3000
 
 ### Scripts
 
-| Script                        | Description                             |
-| ----------------------------- | --------------------------------------- |
-| `npm run dev`                    | Start the dev server                    |
-| `npm run build` / `npm run start`   | Production build / serve                |
-| `npm run type-check`             | `tsc --noEmit`                          |
-| `npm run lint`                   | ESLint                                  |
-| `npm run format`                 | Prettier write                          |
-| `npm run vendor-components:list` | List tracked vendored UI components     |
-| `npm run vendor-components:sync` | Re-pull vendored components from shadcn |
+| Script                            | Description                             |
+| --------------------------------- | --------------------------------------- |
+| `npm run dev`                     | Start the dev server                    |
+| `npm run build` / `npm run start` | Production build / serve                |
+| `npm run type-check`              | `tsc --noEmit`                          |
+| `npm run lint`                    | ESLint                                  |
+| `npm run format`                  | Prettier write                          |
+| `npm run vendor-components:list`  | List tracked vendored UI components     |
+| `npm run vendor-components:sync`  | Re-pull vendored components from shadcn |
 
 ## Environment
 
@@ -109,10 +137,12 @@ src/
     api/revalidate/route.ts  # cron-authenticated revalidation endpoint
   components/
     caption.tsx              # shared caption overlay
+    friend.tsx               # shared friend (office dog) overlay
     ui/                      # vendored shadcn/Base UI components
   lib/
     bing.ts                  # Bing image-archive data access + caching
     caption.ts               # URL-param contract + placement logic
+    friends.ts               # friend roster, URL-param contract + placement
     utils.ts                 # cn()
 ```
 

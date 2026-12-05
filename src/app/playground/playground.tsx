@@ -8,12 +8,12 @@ import {
   useSyncExternalStore,
   type ReactNode
 } from 'react'
-import Image from 'next/image'
+import Image, {getImageProps} from 'next/image'
 import Link from 'next/link'
 import {AnimatePresence, motion} from 'motion/react'
 import {Eye, Shuffle, X} from 'lucide-react'
 import {Caption} from '@/components/caption'
-import {Chico} from '@/components/chico'
+import {FriendOverlay} from '@/components/friend'
 import {
   Accordion,
   AccordionItem,
@@ -21,8 +21,11 @@ import {
   AccordionTrigger
 } from '@/components/animate-ui/components/base/accordion'
 import {CopyButton} from '@/components/CopyButton'
+import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
 import {Button} from '@/components/ui/button'
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
+import {Checkbox} from '@/components/ui/checkbox'
+import {Field, FieldGroup, FieldLabel, FieldTitle} from '@/components/ui/field'
 import {Label} from '@/components/ui/label'
 import {Slider} from '@/components/ui/slider'
 import {Switch} from '@/components/ui/switch'
@@ -37,17 +40,20 @@ import {
   MIN_OFFSET
 } from '@/lib/caption'
 import {
-  chicoParamsToQuery,
-  resolvedChicoPos,
-  resolvedChicoSize,
-  rollChico,
-  CHICO_VARIANTS,
-  ChicoConfig,
-  ChicoRoll,
-  ChicoSide,
-  MAX_CHICO_SIZE,
-  MIN_CHICO_SIZE
-} from '@/lib/chico'
+  friendParamsToQuery,
+  initialFriendRoll,
+  resolvedFriendPos,
+  resolvedFriendSize,
+  rollFriend,
+  rollVariant,
+  FRIENDS,
+  Friend,
+  FriendConfig,
+  FriendRoll,
+  FriendSide,
+  MAX_FRIEND_SIZE,
+  MIN_FRIEND_SIZE
+} from '@/lib/friends'
 
 /** How long the full-screen preview stays up before returning to the controls. */
 const PREVIEW_SECONDS = 8
@@ -66,17 +72,39 @@ const CORNER_OPTIONS: {value: CaptionCorner; label: string}[] = [
   {value: 'br', label: 'Bottom right'}
 ]
 
-const SIDE_OPTIONS: {value: ChicoSide; label: string}[] = [
+const SIDE_OPTIONS: {value: FriendSide; label: string}[] = [
   {value: 'top', label: 'Top'},
   {value: 'bottom', label: 'Bottom'},
   {value: 'left', label: 'Left'},
   {value: 'right', label: 'Right'}
 ]
 
-const DEFAULT_CHICO_CONFIG: ChicoConfig = {
-  show: false,
+const DEFAULT_FRIEND_CONFIG: FriendConfig = {
+  friends: [],
   random: false
 }
+
+/**
+ * Each friend's avatar: their first photo, run through Next's image optimizer
+ * at avatar size — the originals are full-resolution PNGs, far too heavy to
+ * load just for a 32px circle.
+ */
+const FRIEND_AVATARS = new Map(
+  FRIENDS.map((friend) => {
+    const {url, width, height} = friend.variants[0]
+    const {props} = getImageProps({
+      src: url,
+      width,
+      height,
+      alt: '',
+      sizes: '32px'
+    })
+    return [
+      friend.id,
+      {src: props.src, srcSet: props.srcSet, sizes: props.sizes}
+    ]
+  })
+)
 
 export function Playground({
   imageUrl,
@@ -91,59 +119,67 @@ export function Playground({
     y: DEFAULT_OFFSET,
     wrap: false
   })
-  const [chico, setChico] = useState<ChicoConfig>(DEFAULT_CHICO_CONFIG)
+  const [friends, setFriends] = useState<FriendConfig>(DEFAULT_FRIEND_CONFIG)
 
-  // The resolved photo/side/position Chico is actually shown at. Kept out of
-  // `chico` (and the URL) and only ever rolled from a user interaction (never
-  // at mount / in an effect), so the SSR and first-client render agree — no
-  // hydration mismatch. Starts at the deterministic default (roster's first
-  // photo, its own side, centered on its own position).
-  const [roll, setRoll] = useState<ChicoRoll>({
-    variant: 0,
-    side: CHICO_VARIANTS[0].side,
-    pos: CHICO_VARIANTS[0].pos
-  })
+  // The resolved friend/photo/side/position actually shown. Kept out of
+  // `friends` (and the URL) and only ever rolled from a user interaction
+  // (never at mount / in an effect), so the SSR and first-client render agree
+  // — no hydration mismatch. Starts at the deterministic default (the roster's
+  // first friend's first photo, at its own side and position).
+  const [roll, setRoll] = useState<FriendRoll>(initialFriendRoll)
 
-  // Re-roll (side/position only — the photo stays put, see `rollChico`'s
-  // `rerollVariant`) when the candidate sides change (a fresh side pick, if
-  // there's more than one) or when random position turns on. Other edits
-  // (pos/size, or random turning off) keep the current roll.
-  const handleChicoChange = useCallback(
-    (next: ChicoConfig) => {
-      setChico(next)
-      const sidesChanged = next.sides !== chico.sides
-      const randomTurnedOn = next.random && !chico.random
-      if (sidesChanged || randomTurnedOn) {
-        setRoll(rollChico(next, roll))
+  // Re-roll when:
+  // - a friend is newly checked: show them right away (a random photo of
+  //   theirs), so checking a box visibly does something;
+  // - the friend on screen is unchecked: pick again from whoever's left;
+  // - the candidate sides change (a fresh side pick, if there's more than one)
+  //   or random position turns on: side/position only — the photo stays put,
+  //   see `rollFriend`'s `rerollPhoto`.
+  // Other edits (pos/size, or random turning off) keep the current roll.
+  const handleFriendsChange = useCallback(
+    (next: FriendConfig) => {
+      setFriends(next)
+      const added = next.friends.find((id) => !friends.friends.includes(id))
+      const shownWasRemoved =
+        next.friends.length > 0 && !next.friends.includes(roll.friend)
+      const sidesChanged = next.sides !== friends.sides
+      const randomTurnedOn = next.random && !friends.random
+      if (added) {
+        setRoll(rollFriend({...next, friends: [added]}))
+      } else if (shownWasRemoved) {
+        setRoll(rollFriend(next))
+      } else if (sidesChanged || randomTurnedOn) {
+        setRoll(rollFriend(next, roll))
       }
     },
-    [chico, roll]
+    [friends, roll]
   )
 
-  const currentVariant = CHICO_VARIANTS[roll.variant]
+  const currentVariant = rollVariant(roll)
 
-  // `roll` only holds outcomes that are actually random (which photo; the side
-  // pick, when ambiguous; the position, when `chico.random`). For everything
-  // else, read straight from `chico`/the current photo's own defaults so e.g.
-  // dragging the position slider — which never triggers a re-roll above —
-  // shows up immediately, instead of only taking effect the next time
-  // something re-rolls.
-  const resolvedRoll: ChicoRoll = {
+  // `roll` only holds outcomes that are actually random (which friend and
+  // photo; the side pick, when ambiguous; the position, when
+  // `friends.random`). For everything else, read straight from
+  // `friends`/the current photo's own defaults so e.g. dragging the position
+  // slider — which never triggers a re-roll above — shows up immediately,
+  // instead of only taking effect the next time something re-rolls.
+  const resolvedRoll: FriendRoll = {
+    friend: roll.friend,
     variant: roll.variant,
     side:
-      chico.sides && chico.sides.length > 1
+      friends.sides && friends.sides.length > 1
         ? roll.side
-        : (chico.sides?.[0] ?? currentVariant.side),
-    pos: chico.random ? roll.pos : resolvedChicoPos(chico, currentVariant)
+        : (friends.sides?.[0] ?? currentVariant.side),
+    pos: friends.random ? roll.pos : resolvedFriendPos(friends, currentVariant)
   }
-  const chicoSize = resolvedChicoSize(chico, currentVariant)
+  const friendSize = resolvedFriendSize(friends, currentVariant)
 
   const query = useMemo(
     () =>
-      [captionParamsToQuery(config), chicoParamsToQuery(chico)]
+      [captionParamsToQuery(config), friendParamsToQuery(friends)]
         .filter(Boolean)
         .join('&'),
-    [config, chico]
+    [config, friends]
   )
 
   return (
@@ -167,26 +203,26 @@ export function Playground({
           <Controls
             config={config}
             onChange={setConfig}
-            chico={chico}
-            chicoRoll={resolvedRoll}
-            chicoSize={chicoSize}
-            onChicoChange={handleChicoChange}
+            friends={friends}
+            friendRoll={resolvedRoll}
+            friendSize={friendSize}
+            onFriendsChange={handleFriendsChange}
           />
 
           <div className="flex min-w-0 flex-col gap-6">
             <PreviewPane
               config={config}
-              chico={chico}
-              chicoRoll={resolvedRoll}
+              friends={friends}
+              friendRoll={resolvedRoll}
               imageUrl={imageUrl}
               title={title}
               copyright={copyright}
               copyrightHref={copyrightHref}
             />
             <ShuffleButton
-              show={chico.show}
+              show={friends.friends.length > 0}
               onShuffle={() =>
-                setRoll(rollChico(chico, resolvedRoll, {rerollVariant: true}))
+                setRoll(rollFriend(friends, resolvedRoll, {rerollPhoto: true}))
               }
             />
             <motion.div layout transition={{duration: 0.2}}>
@@ -198,8 +234,8 @@ export function Playground({
 
       <FullScreenPreview
         config={config}
-        chico={chico}
-        chicoRoll={resolvedRoll}
+        friends={friends}
+        friendRoll={resolvedRoll}
         imageUrl={imageUrl}
         title={title}
         copyright={copyright}
@@ -212,17 +248,17 @@ export function Playground({
 function Controls({
   config,
   onChange,
-  chico,
-  chicoRoll,
-  chicoSize,
-  onChicoChange
+  friends,
+  friendRoll,
+  friendSize,
+  onFriendsChange
 }: {
   config: CaptionConfig
   onChange: (next: CaptionConfig) => void
-  chico: ChicoConfig
-  chicoRoll: ChicoRoll
-  chicoSize: number
-  onChicoChange: (next: ChicoConfig) => void
+  friends: FriendConfig
+  friendRoll: FriendRoll
+  friendSize: number
+  onFriendsChange: (next: FriendConfig) => void
 }) {
   const placementIsDefault =
     config.corner === DEFAULT_CORNER &&
@@ -247,7 +283,7 @@ function Controls({
             className="flex flex-col gap-4 disabled:opacity-50"
             disabled={!config.show}
           >
-            <Field label="Corner">
+            <StackedField label="Corner">
               <div className="flex flex-col gap-2">
                 <CornerToggleRow
                   options={CORNER_OPTIONS.slice(0, 2)}
@@ -260,7 +296,7 @@ function Controls({
                   onChange={(corner) => onChange({...config, corner})}
                 />
               </div>
-            </Field>
+            </StackedField>
 
             <OffsetSlider
               label="Horizontal offset"
@@ -300,16 +336,16 @@ function Controls({
         </Section>
 
         <Accordion className="-mt-2">
-          <AccordionItem value="chico" className="border-b-0">
+          <AccordionItem value="friends" className="border-b-0">
             <AccordionTrigger className="-mx-2 px-2 py-0">
               Advanced
             </AccordionTrigger>
             <AccordionPanel className="pt-4 pb-0">
-              <ChicoControls
-                chico={chico}
-                roll={chicoRoll}
-                size={chicoSize}
-                onChange={onChicoChange}
+              <FriendControls
+                friends={friends}
+                roll={friendRoll}
+                size={friendSize}
+                onChange={onFriendsChange}
               />
             </AccordionPanel>
           </AccordionItem>
@@ -319,52 +355,55 @@ function Controls({
   )
 }
 
-/** The hidden "Chico" toy, tucked inside the Advanced accordion. */
-function ChicoControls({
-  chico,
+/** The hidden "Friends" toy, tucked inside the Advanced accordion. */
+function FriendControls({
+  friends,
   roll,
   size,
   onChange
 }: {
-  chico: ChicoConfig
-  roll: ChicoRoll
+  friends: FriendConfig
+  roll: FriendRoll
   size: number
-  onChange: (next: ChicoConfig) => void
+  onChange: (next: FriendConfig) => void
 }) {
-  const sideCount = chico.sides?.length ?? 0
+  const sideCount = friends.sides?.length ?? 0
   const isDev = process.env.NODE_ENV === 'development'
-  const chicoIsDefault =
-    chico.sides === undefined &&
-    !chico.random &&
-    chico.pos === undefined &&
-    chico.size === undefined
+  const placementIsDefault =
+    friends.sides === undefined &&
+    !friends.random &&
+    friends.pos === undefined &&
+    friends.size === undefined
   return (
-    <Section title="Chico">
-      <ToggleRow
-        id="show-chico"
-        label="Show Chico"
-        checked={chico.show}
-        onChange={(show) => onChange({...chico, show})}
+    <Section title="Friends">
+      <FriendPicker
+        selected={friends.friends}
+        onChange={(ids) => onChange({...friends, friends: ids})}
       />
+      {friends.friends.length > 1 && (
+        <p className="text-muted-foreground -mt-2 text-xs">
+          One friend shows at a time, picked at random on each load.
+        </p>
+      )}
 
       <fieldset
         className="flex flex-col gap-4 disabled:opacity-50"
-        disabled={!chico.show}
+        disabled={friends.friends.length === 0}
       >
         {isDev && (
           <>
-            <Field label="Sides">
+            <StackedField label="Sides">
               <ToggleGroup
                 variant="outline"
                 spacing={0}
                 multiple
-                value={chico.sides ?? [roll.side]}
+                value={friends.sides ?? [roll.side]}
                 onValueChange={(value) => {
                   // An empty selection reverts to "auto" — whichever photo is
                   // showing uses its own default edge.
-                  const sides = value as ChicoSide[]
+                  const sides = value as FriendSide[]
                   onChange({
-                    ...chico,
+                    ...friends,
                     sides: sides.length > 0 ? sides : undefined
                   })
                 }}
@@ -383,26 +422,27 @@ function ChicoControls({
               </ToggleGroup>
               {sideCount > 1 && (
                 <p className="text-muted-foreground text-xs">
-                  With more than one side picked, Chico shows up on one of them
-                  at random (separate from the random position option below).
+                  With more than one side picked, the friend shows up on one of
+                  them at random (separate from the random position option
+                  below).
                 </p>
               )}
-            </Field>
+            </StackedField>
 
             <ToggleRow
-              id="chico-random"
+              id="friend-random"
               label="Random position"
-              checked={chico.random}
-              onChange={(random) => onChange({...chico, random})}
+              checked={friends.random}
+              onChange={(random) => onChange({...friends, random})}
             />
 
-            {!chico.random && (
+            {!friends.random && (
               <PercentSlider
                 label="Position"
-                value={chico.pos ?? roll.pos}
+                value={friends.pos ?? roll.pos}
                 min={0}
                 max={100}
-                onChange={(pos) => onChange({...chico, pos})}
+                onChange={(pos) => onChange({...friends, pos})}
               />
             )}
           </>
@@ -411,19 +451,19 @@ function ChicoControls({
         <PercentSlider
           label="Size"
           value={size}
-          min={MIN_CHICO_SIZE}
-          max={MAX_CHICO_SIZE}
-          onChange={(size) => onChange({...chico, size})}
+          min={MIN_FRIEND_SIZE}
+          max={MAX_FRIEND_SIZE}
+          onChange={(size) => onChange({...friends, size})}
         />
 
         <Button
           variant="ghost"
           size="sm"
           className="-ml-2 self-start"
-          disabled={chicoIsDefault}
+          disabled={placementIsDefault}
           onClick={() =>
             onChange({
-              ...chico,
+              ...friends,
               sides: undefined,
               random: false,
               pos: undefined,
@@ -431,10 +471,60 @@ function ChicoControls({
             })
           }
         >
-          Reset Chico
+          Reset placement
         </Button>
       </fieldset>
     </Section>
+  )
+}
+
+/**
+ * One checkbox card per friend in {@link FRIENDS} (avatar, name, photo count),
+ * after ReUI's avatar card checkbox (c-checkbox-15). Checked friends are the
+ * ones allowed to appear; the selection is kept in roster order.
+ */
+function FriendPicker({
+  selected,
+  onChange
+}: {
+  selected: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const toggle = (friend: Friend, checked: boolean) =>
+    onChange(
+      FRIENDS.filter((f) =>
+        f.id === friend.id ? checked : selected.includes(f.id)
+      ).map((f) => f.id)
+    )
+
+  return (
+    <FieldGroup className="gap-2">
+      {FRIENDS.map((friend) => {
+        const photoCount = friend.variants.length
+        return (
+          <FieldLabel key={friend.id} className="relative p-0">
+            <Field orientation="horizontal">
+              <FieldTitle className="flex items-center gap-2">
+                <Avatar>
+                  <AvatarImage {...FRIEND_AVATARS.get(friend.id)} alt="" />
+                  <AvatarFallback>{friend.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col items-start">
+                  <span className="text-sm font-semibold">{friend.name}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {photoCount} {photoCount === 1 ? 'photo' : 'photos'}
+                  </span>
+                </div>
+              </FieldTitle>
+              <Checkbox
+                checked={selected.includes(friend.id)}
+                onCheckedChange={(checked) => toggle(friend, checked)}
+              />
+            </Field>
+          </FieldLabel>
+        )
+      })}
+    </FieldGroup>
   )
 }
 
@@ -471,7 +561,7 @@ function ToggleRow({
 }
 
 /** A label stacked above its control. */
-function Field({label, children}: {label: string; children: ReactNode}) {
+function StackedField({label, children}: {label: string; children: ReactNode}) {
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
@@ -584,16 +674,16 @@ function PercentSlider({
 
 function PreviewPane({
   config,
-  chico,
-  chicoRoll,
+  friends,
+  friendRoll,
   imageUrl,
   title,
   copyright,
   copyrightHref
 }: {
   config: CaptionConfig
-  chico: ChicoConfig
-  chicoRoll: ChicoRoll
+  friends: FriendConfig
+  friendRoll: FriendRoll
 } & PlaygroundProps) {
   return (
     <div className="flex flex-col gap-2">
@@ -606,7 +696,7 @@ function PreviewPane({
           className="object-cover"
           sizes="(min-width: 1024px) 60vw, 100vw"
         />
-        <Chico config={chico} roll={chicoRoll} />
+        <FriendOverlay config={friends} roll={friendRoll} />
         <Caption
           config={config}
           copyright={copyright}
@@ -622,7 +712,7 @@ function PreviewPane({
   )
 }
 
-/** Fades in/out with `chico.show`, so it's only offered when there's a Chico to shuffle. */
+/** Fades in/out with the friend selection, so it's only offered when there's a friend to shuffle. */
 function ShuffleButton({
   show,
   onShuffle
@@ -643,7 +733,7 @@ function ShuffleButton({
         >
           <Button variant="outline" size="xs" onClick={onShuffle}>
             <Shuffle className="size-3.5" />
-            Shuffle Chico
+            Shuffle friend
           </Button>
         </motion.div>
       )}
@@ -682,7 +772,7 @@ function UrlBox({query}: {query: string}) {
           <CopyButton
             variant="ghost"
             content={url}
-            aria-label="Copy URL"
+            label="Copy URL"
             className="mr-1 shrink-0"
           />
         </div>
@@ -693,16 +783,16 @@ function UrlBox({query}: {query: string}) {
 
 function FullScreenPreview({
   config,
-  chico,
-  chicoRoll,
+  friends,
+  friendRoll,
   imageUrl,
   title,
   copyright,
   copyrightHref
 }: {
   config: CaptionConfig
-  chico: ChicoConfig
-  chicoRoll: ChicoRoll
+  friends: FriendConfig
+  friendRoll: FriendRoll
 } & PlaygroundProps) {
   const [open, setOpen] = useState(false)
   const [remaining, setRemaining] = useState(PREVIEW_SECONDS)
@@ -758,7 +848,7 @@ function FullScreenPreview({
             alt={title || 'Bing Image of the Day'}
             className="object-cover"
           />
-          <Chico config={chico} roll={chicoRoll} />
+          <FriendOverlay config={friends} roll={friendRoll} />
           <Caption
             config={config}
             copyright={copyright}

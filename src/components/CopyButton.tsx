@@ -1,27 +1,59 @@
 'use client'
 
-import {useState} from 'react'
-import {CopyButton as BaseCopyButton} from '@/components/animate-ui/components/buttons/copy'
-import {cn} from '@/lib/utils'
+import type {ComponentProps} from 'react'
+import {CheckIcon, CopyIcon} from 'lucide-react'
+import {useCopyToClipboard} from '@/hooks/use-copy-to-clipboard'
+import {Button} from '@/components/ui/button'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 
-type CopyButtonProps = React.ComponentProps<typeof BaseCopyButton>
+type CopyButtonProps = Omit<
+  ComponentProps<typeof Button>,
+  'onClick' | 'children'
+> & {
+  /** The text written to the clipboard. */
+  content: string
+  /** Tooltip shown before copying. */
+  label?: string
+}
 
-function CopyButton({className, onCopiedChange, ...props}: CopyButtonProps) {
-  const [copied, setCopied] = useState(false)
+/**
+ * Icon-only copy button with copied feedback, after ReUI's c-button-42: the
+ * icon swaps to a check and the tooltip to "Copied" for a moment after a
+ * successful copy.
+ */
+function CopyButton({
+  content,
+  label = 'Copy',
+  variant = 'outline',
+  size = 'icon',
+  ...props
+}: CopyButtonProps) {
+  const {isCopied, copyToClipboard} = useCopyToClipboard({timeout: 1500})
 
   return (
-    <BaseCopyButton
-      className={cn(
-        'duration-250',
-        copied && 'text-green-600 hover:text-green-600',
-        className
-      )}
-      onCopiedChange={(isCopied, content) => {
-        setCopied(isCopied)
-        onCopiedChange?.(isCopied, content)
-      }}
-      {...props}
-    />
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant={variant}
+            size={size}
+            aria-label={isCopied ? 'Copied' : label}
+            onClick={() => copyToClipboard(content)}
+            {...props}
+          >
+            {isCopied ? (
+              <CheckIcon
+                aria-hidden="true"
+                className="text-green-600 dark:text-green-500"
+              />
+            ) : (
+              <CopyIcon aria-hidden="true" />
+            )}
+          </Button>
+        }
+      />
+      <TooltipContent>{isCopied ? 'Copied' : label}</TooltipContent>
+    </Tooltip>
   )
 }
 
