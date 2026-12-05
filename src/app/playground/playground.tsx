@@ -16,10 +16,10 @@ import {Caption} from '@/components/caption'
 import {FriendOverlay} from '@/components/friend'
 import {
   Accordion,
+  AccordionContent,
   AccordionItem,
-  AccordionPanel,
   AccordionTrigger
-} from '@/components/animate-ui/components/base/accordion'
+} from '@/components/ui/accordion'
 import {CopyButton} from '@/components/CopyButton'
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
 import {Button} from '@/components/ui/button'
@@ -335,19 +335,22 @@ function Controls({
           </fieldset>
         </Section>
 
-        <Accordion className="-mt-2">
-          <AccordionItem value="friends" className="border-b-0">
+        <Accordion className="-mt-2 overflow-visible rounded-none border-0">
+          <AccordionItem
+            value="friends"
+            className="border-b-0 data-open:bg-transparent"
+          >
             <AccordionTrigger className="-mx-2 px-2 py-0">
               Advanced
             </AccordionTrigger>
-            <AccordionPanel className="pt-4 pb-0">
+            <AccordionContent className="pt-4 pb-0">
               <FriendControls
                 friends={friends}
                 roll={friendRoll}
                 size={friendSize}
                 onChange={onFriendsChange}
               />
-            </AccordionPanel>
+            </AccordionContent>
           </AccordionItem>
         </Accordion>
       </CardContent>
