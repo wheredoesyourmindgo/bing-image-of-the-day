@@ -22,8 +22,10 @@ export default async function Home({searchParams}: HomeProps) {
 
   return (
     // `[container-type:size]` makes the frame a size container so Chico can size
-    // himself in `cqmin` (percent of the shorter side).
-    <main className="@container-size relative h-screen w-screen">
+    // himself in `cqmin` (percent of the shorter side). `bg-black` keeps the
+    // (light-theme white) page background from flashing around the photo
+    // while it decodes, which is most visible on slower machines.
+    <main className="@container-size relative h-screen w-screen bg-black">
       <Image
         fill
         priority
