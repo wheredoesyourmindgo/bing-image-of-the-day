@@ -22,10 +22,11 @@ export default async function Home({searchParams}: HomeProps) {
 
   return (
     // `[container-type:size]` makes the frame a size container so a friend can
-    // size themselves in `cqmin` (percent of the shorter side). `bg-black` keeps the
-    // (light-theme white) page background from flashing around the photo
-    // while it decodes, which is most visible on slower machines.
-    <main className="@container-size relative h-screen w-screen bg-black">
+    // size themselves in `cqmin` (percent of the shorter side). `fixed inset-0`
+    // pins the frame to the window's actual edges; `h-screen w-screen` sized it
+    // from viewport units instead, which some WebKit views (e.g. Plash) round
+    // a hair short, leaving the page background showing as a thin outline.
+    <main className="@container-size fixed inset-0">
       <Image
         fill
         priority
