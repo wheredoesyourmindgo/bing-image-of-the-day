@@ -20,7 +20,8 @@ const eslintConfig = defineConfig([
     '.vercel/**',
     'next-env.d.ts',
     'src/components/ui/**', // Ignore shadcn/ui components
-    'src/hooks/use-copy-to-clipboard.ts' // Vendored ReUI hook
+    'src/hooks/use-copy-to-clipboard.ts', // Vendored ReUI hook
+    'src/lib/utils.ts' // shadcn utils
   ]),
   ...nextTs,
   ...nextVitals,

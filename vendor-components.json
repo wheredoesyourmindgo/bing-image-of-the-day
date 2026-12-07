@@ -77,6 +77,12 @@
       "spec": "@reui/use-copy-to-clipboard",
       "source": "reui",
       "paths": ["src/hooks/use-copy-to-clipboard.ts"]
+    },
+    {
+      "name": "utils",
+      "spec": "utils",
+      "source": "shadcn",
+      "paths": ["src/lib/utils.ts"]
     }
   ]
 }
