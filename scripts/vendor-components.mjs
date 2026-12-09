@@ -30,11 +30,8 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const SOURCE_DIRS = {
   shadcn: path.join('src', 'components', 'ui'),
   'animate-ui': path.join('src', 'components', 'animate-ui'),
-  'motion-primitives': path.join('src', 'components', 'ui'),
   reui: path.join('src', 'components', 'reui')
 }
-
-const MOTION_PRIMITIVES_FILES = new Set(['disclosure.tsx', 'in-view.tsx'])
 
 function printHelp() {
   console.log(`Usage:
@@ -51,7 +48,6 @@ Options:
 Sources:
   shadcn
   animate-ui
-  motion-primitives
   reui`)
 }
 
@@ -145,20 +141,6 @@ function discoverComponents() {
     for (const absPath of collectFiles(path.join(cwd, relativeDir))) {
       const relPath = path.relative(cwd, absPath)
 
-      if (
-        source === 'motion-primitives' &&
-        !MOTION_PRIMITIVES_FILES.has(path.basename(relPath))
-      ) {
-        continue
-      }
-
-      if (
-        source === 'shadcn' &&
-        MOTION_PRIMITIVES_FILES.has(path.basename(relPath))
-      ) {
-        continue
-      }
-
       findings.push({
         source,
         path: relPath,
@@ -190,6 +172,11 @@ function syncComponents(selectors, source, options) {
     return
   }
 
+  // One component failing (an upstream registry item with a dependency npm
+  // can't resolve, say) must not silently skip every component after it, so
+  // keep going and report all failures at the end.
+  const failed = []
+
   for (const component of components) {
     // npx resolves the shadcn dependency already in package.json.
     const args = ['shadcn', 'add', '-y', '-o']
@@ -209,9 +196,21 @@ function syncComponents(selectors, source, options) {
     })
 
     if (result.status !== 0) {
-      process.exitCode = result.status ?? 1
-      return
+      console.error(`Failed ${component.source}:${component.name}; continuing.`)
+      failed.push(component)
     }
+  }
+
+  if (failed.length > 0) {
+    console.error(
+      `\n${failed.length} of ${components.length} components failed to sync:`
+    )
+    for (const component of failed) {
+      console.error(
+        `  ${component.source}:${component.name} (${component.spec})`
+      )
+    }
+    process.exitCode = 1
   }
 }
 
